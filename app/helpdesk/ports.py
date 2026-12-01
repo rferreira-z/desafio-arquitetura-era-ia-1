@@ -1,6 +1,12 @@
-"""Portas do núcleo do helpdesk: o que as features precisam do mundo externo, sem saber quem atende."""
+"""Portas do núcleo do helpdesk: o que as features precisam do mundo externo, sem saber quem atende.
 
+Só abstrações (Protocol). Erros concretos ficam com quem os define e levanta.
+"""
+
+from datetime import date
 from typing import Protocol
+
+from .schemas import Ticket
 
 
 class LLMGateway(Protocol):
@@ -9,9 +15,7 @@ class LLMGateway(Protocol):
     def complete(self, capability: str, task: str, content: str) -> str: ...
 
 
-class GatewayError(Exception):
-    """O gateway de IA não conseguiu atender a capacidade pedida."""
+class TicketSource(Protocol):
+    """Fornece os tickets criados num período (datas inclusivas), na ordem de origem."""
 
-
-class ModelOutputError(Exception):
-    """O modelo respondeu algo fora do contrato da tarefa."""
+    def in_period(self, start: date, end: date) -> list[Ticket]: ...

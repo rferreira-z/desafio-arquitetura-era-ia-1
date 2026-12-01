@@ -84,3 +84,50 @@ Medição antes (v1-coupled) e depois do piloto (`metrics/results/pilot.csv`):
 **O que a medição mostrou:** `ports` nasceu na zona de dor (A = 0,33): é o componente mais estável do núcleo (só é importado) e duas das três classes eram exceções concretas. É o Princípio das Abstrações Estáveis apontando o erro: o que todos importam precisa ser abstrato.
 
 **O que mudou:** `ports` fica só com `Protocol`s (`LLMGateway` e, quando o `tickets` migrar, `TicketSource`). Cada erro vai para quem o define e o levanta: a falha do gateway fica no adaptador do gateway (só o `main` a trata, porque só o `main` conhece o adaptador), e cada feature define o seu erro de saída inválida (`InvalidClassification`, `InvalidOrderNumber`) e de entrada inválida (`InvalidPeriod`). O `main` traduz cada um para o mesmo status e a mesma mensagem da v1 (502 e 422).
+
+## 7. Handoff para o agente de IA
+
+**Quem fez o quê.** A condução (diagnóstico, plano, piloto, revisões, aceite) foi feita numa sessão do Claude Code (Claude Opus 5.5), a pedido do arquiteto responsável. A escala da refatoração (as três features restantes, `tickets`, e as duas revisões) foi delegada a um **subagente** do Claude Code, com um brief fechado e sem acesso ao histórico da conversa: ele sabia só o que estava no brief.
+
+**O que foi entregue ao agente:**
+
+- este plano (seções 2, 5 e 6) e o código do piloto como exemplo do padrão;
+- a estrutura-alvo exata: `ports` só com `LLMGateway` e `TicketSource` (Protocols); `adapters.gateway_client` com `GatewayUnavailable` e `max_retries=0`; `adapters.ticket_file`; cada feature como classe com injeção pelo construtor e o próprio erro de domínio; `main` como ponto de composição, lendo o ambiente e traduzindo os erros para os mesmos status e mensagens da v1; remoção de `config`, `llm` e `tickets`; remoção do `env_file: .env` do serviço `app`;
+- as proibições: não tocar em `tests/`, `provider-fake/`, `edge/`, `data/`, `gateway/`, `docs/`, `metrics/`; nenhum nome físico de modelo ou chave de provider em `app/`; nada de import para mexer na métrica; nada de async, streaming ou resiliência nesta etapa;
+- os cinco juízes, com os comandos: subir o compose, suíte de caracterização sem alteração, métrica sem componente na zona de dor fora `schemas`, greps de modelo e chave, e `/admin/calls` só com modelos `large`.
+
+**Como a métrica e os testes decidiram o aceite.** O agente reportou os cinco juízes verdes. O aceite não se baseou no relatório: os juízes foram rodados de novo, de forma independente, depois de recriar o container `app` do zero:
+
+| Juiz | Resultado independente |
+|---|---|
+| Suíte de caracterização | `19 passed`; `git diff v1-coupled -- tests/characterization/` vazio |
+| Métrica | só `schemas` na zona de dor (declarado no ADR 0009); tabela da seção 8 |
+| Greps de modelo físico e de chave em `app/` | vazios |
+| Ambiente do `app` | só `GATEWAY_URL` e `GATEWAY_API_KEY`; `docker compose config` sem `env_file` no `app` |
+| Revisão do diff | estrutura igual à pedida; nenhuma camada extra |
+
+**O que foi rejeitado ou ajustado ao longo do caminho.** No piloto, o tratamento de `ModelOutputError` devolvia `raise HTTPException` de dentro de um exception handler do Starlette (isso não gera resposta) e foi corrigido para devolver `JSONResponse` antes de rodar a suíte. Do trabalho do subagente, nada foi rejeitado. Dois pontos foram anotados para a próxima etapa: a falha do gateway agora vira 502 "Serviço de IA indisponível" (na v1, a exceção do SDK não era tratada e virava 500, caminho que a suíte não fixa), e a extração passou a enviar `max_tokens=2000` como as outras (a suíte confirma que a saída não mudou).
+
+## 8. Resultado: v2-decoupled
+
+Medição com o mesmo script (`metrics/results/v2-decoupled.csv`):
+
+| component | ca | ce | i | a | d |
+|---|---|---|---|---|---|
+| adapters.gateway_client | 1 | 1 | 0.50 | 0.00 | 0.50 |
+| adapters.ticket_file | 1 | 2 | 0.67 | 0.00 | 0.33 |
+| classification | 1 | 2 | 0.67 | 0.00 | 0.33 |
+| extraction | 1 | 2 | 0.67 | 0.00 | 0.33 |
+| main | 0 | 7 | 1.00 | 0.00 | 0.00 |
+| ports | 6 | 1 | 0.14 | 1.00 | 0.14 |
+| report | 1 | 2 | 0.67 | 0.00 | 0.33 |
+| schemas | 7 | 0 | 0.00 | 0.00 | 1.00 |
+| suggestion | 1 | 2 | 0.67 | 0.00 | 0.33 |
+
+Critério de pronto (seção 3), item a item:
+
+1. Suíte sem alteração e passando: sim.
+2. Zona de dor: só `schemas`, declarado estável por natureza no ADR 0009. `llm` (D 0,80) e `config` (D 1,00) deixaram de existir; quem as features importam agora é `ports`, com A = 1 e D = 0,14, perto do canto ideal (estável e abstrato). O adaptador do gateway ficou em I = 0,50, na fronteira mas fora da zona (I não é menor que 0,5): é concreto e só o `main` o importa (Ca = 1).
+3. Código que chama o gateway num único componente (`adapters.gateway_client`), importado só pelo `main`: sim.
+4. Greps e ambiente do `app`: limpos.
+5. `/admin/calls`: classify e extract em `gpt-fake-large`, suggest e topics em `claude-fake-large`, como na v1.

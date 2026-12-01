@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -41,3 +41,12 @@ class TopicsReport(BaseModel):
     end: date
     total_tickets: int
     topics: list[Topic]
+
+
+class Ticket(BaseModel):
+    """Um ticket registrado na base (uma linha do arquivo de tickets)."""
+
+    id: str
+    created_at: datetime
+    customer_id: str
+    text: str
