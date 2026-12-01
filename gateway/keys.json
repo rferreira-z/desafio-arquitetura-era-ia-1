@@ -1,0 +1,10 @@
+{
+  "_comment": "Chaves virtuais criadas pelo bootstrap_keys.py na subida do gateway. Valores com prefixo env: vêm do ambiente do gateway.",
+  "keys": [
+    {
+      "key": "env:HELPDESK_GATEWAY_KEY",
+      "key_alias": "helpdesk-app",
+      "models": ["classify-ticket", "draft-reply", "summarize-topics", "extract-order"]
+    }
+  ]
+}

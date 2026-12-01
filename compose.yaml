@@ -18,6 +18,9 @@ services:
   app:
     build: ./app
     env_file: .env
+    environment:
+      GATEWAY_URL: http://gateway:4000
+      GATEWAY_API_KEY: ${HELPDESK_GATEWAY_KEY}
     volumes:
       - ./data:/data:ro
     healthcheck:
@@ -28,3 +31,49 @@ services:
     depends_on:
       provider-fake:
         condition: service_healthy
+      gateway:
+        condition: service_healthy
+
+  # AI Gateway (ADR 0002). As chaves dos providers só existem aqui.
+  gateway:
+    image: ghcr.io/berriai/litellm:v1.102.1
+    # A imagem arm64 desta versão aborta com "Illegal instruction" ao carregar o cryptography
+    # (ADR 0002); a amd64 roda nativa em x86 e emulada em Apple Silicon.
+    platform: linux/amd64
+    entrypoint: ["/gateway/entrypoint.sh"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://litellm:${GATEWAY_DB_PASSWORD}@gateway-db:5432/litellm
+    volumes:
+      - ./gateway:/gateway:ro
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/keys-ready && python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')\""]
+      interval: 3s
+      timeout: 5s
+      retries: 100
+      start_period: 30s
+    depends_on:
+      provider-fake:
+        condition: service_healthy
+      gateway-db:
+        condition: service_healthy
+
+  # Banco das chaves virtuais, orçamentos e gasto do gateway (ADR 0006).
+  gateway-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${GATEWAY_DB_PASSWORD}
+      POSTGRES_DB: litellm
+    volumes:
+      - gateway-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  gateway-db:
