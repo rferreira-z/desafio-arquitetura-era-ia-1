@@ -1,10 +1,29 @@
 {
-  "_comment": "Chaves virtuais criadas pelo bootstrap_keys.py na subida do gateway. Valores com prefixo env: vêm do ambiente do gateway.",
+  "_comment": "Chaves virtuais criadas/atualizadas por bootstrap_keys.py a cada subida do gateway (ADR 0006). Valores com prefixo env: vêm do ambiente do gateway.",
   "keys": [
     {
+      "_why": "Chave da aplicação. Teto corporativo de US$ 100 por 30 dias (ADR 0001) e 600 req/min contra laços descontrolados (o relatório do mês usa 34).",
       "key": "env:HELPDESK_GATEWAY_KEY",
       "key_alias": "helpdesk-app",
-      "models": ["classify-ticket", "draft-reply", "summarize-topics", "extract-order"]
+      "models": ["classify-ticket", "draft-reply", "summarize-topics", "extract-order"],
+      "max_budget": 100,
+      "budget_duration": "30d",
+      "rpm_limit": 600
+    },
+    {
+      "_why": "Demonstração de orçamento (roteiro de governança do README): US$ 0,0001 cabe uma classificação (~US$ 0,00017) e a seguinte é recusada.",
+      "key": "sk-demo-budget-0001",
+      "key_alias": "demo-budget",
+      "models": ["classify-ticket"],
+      "max_budget": 0.0001,
+      "budget_duration": "30d"
+    },
+    {
+      "_why": "Demonstração de limite de requisições (roteiro de governança do README): 2 por minuto.",
+      "key": "sk-demo-rpm-0001",
+      "key_alias": "demo-rpm",
+      "models": ["classify-ticket"],
+      "rpm_limit": 2
     }
   ]
 }
