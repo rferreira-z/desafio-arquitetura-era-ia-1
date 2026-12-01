@@ -1,5 +1,7 @@
+from collections.abc import AsyncIterator
+
 from .ports import LLMGateway
-from .schemas import ReplySuggestion, TicketInput
+from .schemas import TicketInput
 
 
 class ReplySuggester:
@@ -7,6 +9,6 @@ class ReplySuggester:
         self._gateway = gateway
         self._capability = capability
 
-    def suggest(self, ticket: TicketInput) -> ReplySuggestion:
-        text = self._gateway.complete(self._capability, "suggest", ticket.text)
-        return ReplySuggestion(ticket_id=ticket.ticket_id, suggestion=text)
+    def stream(self, ticket: TicketInput) -> AsyncIterator[str]:
+        """A sugestão chega em trechos, na ordem em que o modelo gera (ADR 0004, F2)."""
+        return self._gateway.stream(self._capability, "suggest", ticket.text)

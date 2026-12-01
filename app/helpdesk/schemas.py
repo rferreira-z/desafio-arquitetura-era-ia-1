@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -12,11 +13,6 @@ class Classification(BaseModel):
     ticket_id: str
     category: str
     priority: str
-
-
-class ReplySuggestion(BaseModel):
-    ticket_id: str
-    suggestion: str
 
 
 class OrderData(BaseModel):
@@ -50,3 +46,11 @@ class Ticket(BaseModel):
     created_at: datetime
     customer_id: str
     text: str
+
+
+class JobStatus(BaseModel):
+    """Estado de uma tarefa assíncrona (Asynchronous Request-Reply)."""
+
+    state: Literal["pending", "running", "done", "failed"]
+    progress: str
+    reason: str | None = None

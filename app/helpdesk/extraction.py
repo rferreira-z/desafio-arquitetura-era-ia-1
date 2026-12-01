@@ -16,8 +16,8 @@ class OrderExtractor:
         self._gateway = gateway
         self._capability = capability
 
-    def extract(self, ticket: TicketInput) -> OrderData:
-        data = json.loads(self._gateway.complete(self._capability, "extract", ticket.text))
+    async def extract(self, ticket: TicketInput) -> OrderData:
+        data = json.loads(await self._gateway.complete(self._capability, "extract", ticket.text))
         order_number = data.get("order_number")
         if order_number is not None and not ORDER_FORMAT.match(order_number):
             raise InvalidOrderNumber("Número de pedido em formato inválido")

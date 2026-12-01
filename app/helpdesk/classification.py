@@ -16,8 +16,8 @@ class Classifier:
         self._gateway = gateway
         self._capability = capability
 
-    def classify(self, ticket: TicketInput) -> Classification:
-        data = json.loads(self._gateway.complete(self._capability, "classify", ticket.text))
+    async def classify(self, ticket: TicketInput) -> Classification:
+        data = json.loads(await self._gateway.complete(self._capability, "classify", ticket.text))
         if data.get("category") not in CATEGORIES or data.get("priority") not in PRIORITIES:
             raise InvalidClassification("Classificação fora dos valores permitidos")
         return Classification(ticket_id=ticket.ticket_id, **data)
